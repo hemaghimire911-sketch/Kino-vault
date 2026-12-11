@@ -883,6 +883,12 @@ button {
   padding: 8px;
 }
 
+.ad-slot-box > div {
+  max-width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
 .ad-slot-placeholder-title {
   font-family: var(--font-display);
   font-weight: 600;

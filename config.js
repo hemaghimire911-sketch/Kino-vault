@@ -17,8 +17,8 @@ export const FIREBASE_CONFIG = {
 // Only this verified Firebase Auth email is allowed to access Admin controls
 export const ADMIN_EMAIL = 'hemaghimire911@gmail.com';
 
-// Configurable number of sequential ad steps required to unlock (default: 3)
-export const REQUIRED_ADS = 3;
+// Configurable number of sequential ad steps required to unlock (default: 5)
+export const REQUIRED_ADS = 5;
 
 // Countdown duration in seconds per ad step (default: 15)
 export const STEP_DURATION_SECONDS = 15;
@@ -28,29 +28,46 @@ export const REDIRECT_DELAY_SECONDS = 3;
 
 // Real ad network slots: paste your <script>...</script> or <iframe>...</iframe>
 // code inside each `code` string.
-const LOCKER_INTERSTITIAL_TAG = `<script type="text/javascript">
-if (window.aclib && typeof window.aclib.runInterstitial === 'function') {
-  window.aclib.runInterstitial({
-    zoneId: '12547154',
-  });
-}
-</script>`;
+const LOCKER_SLOT_TAG = `<div>
+  <script type="text/javascript">
+    if (window.aclib && typeof window.aclib.runBanner === 'function') {
+      window.aclib.runBanner({
+        zoneId: '12547266',
+      });
+    }
+    if (window.aclib && typeof window.aclib.runInterstitial === 'function') {
+      window.aclib.runInterstitial({
+        zoneId: '12547154',
+      });
+    }
+  </script>
+</div>`;
 
 export const AD_SLOTS = [
   {
     step: 1,
     label: 'Sponsor Slot 1',
-    code: LOCKER_INTERSTITIAL_TAG,
+    code: LOCKER_SLOT_TAG,
   },
   {
     step: 2,
     label: 'Sponsor Slot 2',
-    code: LOCKER_INTERSTITIAL_TAG,
+    code: LOCKER_SLOT_TAG,
   },
   {
     step: 3,
     label: 'Sponsor Slot 3',
-    code: LOCKER_INTERSTITIAL_TAG,
+    code: LOCKER_SLOT_TAG,
+  },
+  {
+    step: 4,
+    label: 'Sponsor Slot 4',
+    code: LOCKER_SLOT_TAG,
+  },
+  {
+    step: 5,
+    label: 'Sponsor Slot 5',
+    code: LOCKER_SLOT_TAG,
   },
 ];
 

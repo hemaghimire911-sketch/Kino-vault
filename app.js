@@ -469,6 +469,13 @@ function renderAdSlot(container, stepNumber, totalSteps) {
   }
 
   const hasVisibleMarkup = Array.from(fragment.children).some((el) => el.tagName !== 'SCRIPT');
+  const usesAclib = /\baclib\b/.test(rawCode);
+
+  if (usesAclib && !window.aclib) {
+    appendStatusCopy();
+    return;
+  }
+
   if (hasVisibleMarkup) {
     container.classList.add('has-ad');
   }
