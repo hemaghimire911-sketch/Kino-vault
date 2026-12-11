@@ -8,6 +8,7 @@ import {
 } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-auth.js';
 import {
   getFirestore,
+  initializeFirestore,
   collection,
   query,
   limit,
@@ -52,9 +53,16 @@ function isValidPosterInput(url) {
 // ============================================================================
 
 const app = getApps().length ? getApp() : initializeApp(FIREBASE_CONFIG);
-const db = FIREBASE_CONFIG.firestoreDatabaseId
-  ? getFirestore(app, FIREBASE_CONFIG.firestoreDatabaseId)
-  : getFirestore(app);
+const db = (() => {
+  const databaseId = FIREBASE_CONFIG.firestoreDatabaseId;
+  try {
+    return databaseId
+      ? initializeFirestore(app, { experimentalForceLongPolling: true }, databaseId)
+      : initializeFirestore(app, { experimentalForceLongPolling: true });
+  } catch {
+    return databaseId ? getFirestore(app, databaseId) : getFirestore(app);
+  }
+})();
 const auth = getAuth(app);
 
 const OperationType = {
@@ -340,7 +348,6 @@ async function loadAdminCatalog() {
   }
 
   try {
-    await testConnection();
     const q = query(collection(db, 'titles'), limit(100));
     const snap = await getDocs(q);
     const items = snap.docs
@@ -806,6 +813,7 @@ if (isDemoMode) {
     showLoginScreen();
   }
 } else {
+  testConnection();
   onAuthStateChanged(auth, async (user) => {
     if (!user) {
       verifyEmailBanner.hidden = true;

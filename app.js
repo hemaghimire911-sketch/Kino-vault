@@ -2,6 +2,7 @@ import { initializeApp, getApps, getApp } from 'https://www.gstatic.com/firebase
 import { getAuth } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-auth.js';
 import {
   getFirestore,
+  initializeFirestore,
   collection,
   query,
   where,
@@ -49,9 +50,16 @@ export function getRedirectDelay() {
 // ============================================================================
 
 const app = getApps().length ? getApp() : initializeApp(FIREBASE_CONFIG);
-const db = FIREBASE_CONFIG.firestoreDatabaseId
-  ? getFirestore(app, FIREBASE_CONFIG.firestoreDatabaseId)
-  : getFirestore(app);
+const db = (() => {
+  const databaseId = FIREBASE_CONFIG.firestoreDatabaseId;
+  try {
+    return databaseId
+      ? initializeFirestore(app, { experimentalForceLongPolling: true }, databaseId)
+      : initializeFirestore(app, { experimentalForceLongPolling: true });
+  } catch {
+    return databaseId ? getFirestore(app, databaseId) : getFirestore(app);
+  }
+})();
 const auth = getAuth(app);
 
 const OperationType = {
@@ -76,6 +84,27 @@ function handleFirestoreError(error, operationType, path) {
   };
   console.error('Firestore Error: ', JSON.stringify(errInfo));
   throw new Error(JSON.stringify(errInfo));
+}
+
+function isTransientNetworkError(error) {
+  const msg = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
+  const code = typeof error?.code === 'string' ? error.code.toLowerCase() : '';
+  return (
+    code === 'unavailable' ||
+    msg.includes('the client is offline') ||
+    msg.includes('could not reach cloud firestore') ||
+    msg.includes('failed to get document')
+  );
+}
+
+async function withTransientRetry(fn) {
+  try {
+    return await fn();
+  } catch (err) {
+    if (!isTransientNetworkError(err)) throw err;
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    return await fn();
+  }
 }
 
 async function testConnection() {
@@ -340,6 +369,7 @@ async function initHomePage() {
       return;
     }
 
+    let staleCachedItems = null;
     try {
       const cachedRaw = localStorage.getItem(CATALOG_CACHE_KEY);
       const cachedItems = parseCachedCatalog(cachedRaw);
@@ -348,18 +378,18 @@ async function initHomePage() {
         renderCards();
         return;
       }
+      staleCachedItems = parseCachedCatalog(cachedRaw, Date.now(), Number.MAX_SAFE_INTEGER);
     } catch {
       // Ignore storage read issues
     }
 
     try {
-      await testConnection();
       const q = query(
         collection(db, 'titles'),
         where('published', '==', true),
         limit(100)
       );
-      const snapshot = await getDocs(q);
+      const snapshot = await withTransientRetry(() => getDocs(q));
       allTitles = snapshot.docs
         .map((docSnap) => ({ id: docSnap.id, ...docSnap.data() }))
         .sort((a, b) => {
@@ -374,6 +404,11 @@ async function initHomePage() {
       }
       renderCards();
     } catch (err) {
+      if (staleCachedItems && staleCachedItems.length > 0) {
+        allTitles = staleCachedItems;
+        renderCards();
+        return;
+      }
       gridEl.hidden = true;
       emptyEl.hidden = true;
       errorEl.hidden = false;
@@ -739,11 +774,11 @@ async function initTitlePage() {
         }
       }
 
-      // Fetch destination URL from separate "links" collection only after step 3 completes
+      // Fetch destination URL from separate "links" collection only after final step completes
       let url = state.dailymotionUrl;
       if (!url) {
         try {
-          const linkSnap = await getDoc(doc(db, 'links', titleId));
+          const linkSnap = await withTransientRetry(() => getDoc(doc(db, 'links', titleId)));
           if (linkSnap.exists()) {
             url = linkSnap.data().dailymotionUrl || '';
             state.dailymotionUrl = url;
@@ -913,10 +948,9 @@ async function initTitlePage() {
       }
       currentTitle = { ...match };
     } else {
-      await testConnection();
       let snap;
       try {
-        snap = await getDoc(doc(db, 'titles', titleId));
+        snap = await withTransientRetry(() => getDoc(doc(db, 'titles', titleId)));
       } catch (err) {
         handleFirestoreError(err, OperationType.GET, `titles/${titleId}`);
       }
@@ -964,6 +998,9 @@ async function initTitlePage() {
 
 if (typeof document !== 'undefined') {
   const page = document.body?.dataset?.page;
+  if (!isDemoMode && (page === 'home' || page === 'title')) {
+    testConnection();
+  }
   if (page === 'home') {
     initHomePage();
   } else if (page === 'title') {
