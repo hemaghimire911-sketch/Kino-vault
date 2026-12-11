@@ -187,8 +187,15 @@
               type="text"
               maxlength="2000"
               required
-              placeholder="Paste https://... or ImgBB embed code"
+              placeholder="Paste Direct link (i.ibb.co/...) or HTML embed code"
             />
+            <span class="field-hint">
+              On ImgBB, use <strong>Direct links</strong> (i.ibb.co/...) or <strong>HTML full linked</strong>—not Viewer links (ibb.co/...).
+            </span>
+            <div id="edit-poster-preview-wrap" class="poster-preview-wrap" hidden>
+              <img id="edit-poster-preview-img" class="poster-preview-img" alt="Poster preview" referrerpolicy="no-referrer" />
+              <span id="edit-poster-preview-status" class="poster-preview-status"></span>
+            </div>
           </div>
 
           <div class="field-group">

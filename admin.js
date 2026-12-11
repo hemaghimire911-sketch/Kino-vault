@@ -23,9 +23,19 @@ import {
   FIREBASE_CONFIG,
   ADMIN_EMAIL,
   extractPosterUrl,
+  isImgBbViewerUrl,
   isSafeVideoUrl as isValidDestinationUrl,
   makeTitleId,
+  CATALOG_CACHE_KEY,
 } from './config.js';
+
+function invalidateCatalogCache() {
+  try {
+    localStorage.removeItem(CATALOG_CACHE_KEY);
+  } catch {
+    // Ignore storage issues
+  }
+}
 
 function isValidPosterInput(url) {
   if (typeof url !== 'string') return false;
@@ -196,6 +206,9 @@ const editIdInput = document.getElementById('edit-title-id');
 const editTitleInput = document.getElementById('edit-title');
 const editTypeSelect = document.getElementById('edit-type');
 const editPosterInput = document.getElementById('edit-poster-url');
+const editPosterPreviewWrap = document.getElementById('edit-poster-preview-wrap');
+const editPosterPreviewImg = document.getElementById('edit-poster-preview-img');
+const editPosterPreviewStatus = document.getElementById('edit-poster-preview-status');
 const editDescInput = document.getElementById('edit-description');
 const editUrlInput = document.getElementById('edit-dailymotion-url');
 const editPublishedInput = document.getElementById('edit-published');
@@ -251,7 +264,7 @@ function renderDashboard(items) {
     thumb.className = 'admin-thumb';
     thumb.alt = `${item.title} poster`;
     thumb.setAttribute('referrerpolicy', 'no-referrer');
-    thumb.src = item.posterUrl || '';
+    thumb.src = extractPosterUrl(item.posterUrl || '');
     thumb.onerror = () => {
       thumb.removeAttribute('src');
     };
@@ -380,6 +393,41 @@ async function openEditor(item = null) {
   }
 
   editorDialog.showModal();
+  updatePosterPreview();
+}
+
+function updatePosterPreview() {
+  const extracted = extractPosterUrl(editPosterInput.value);
+  if (!extracted) {
+    editPosterPreviewWrap.hidden = true;
+    editPosterPreviewImg.removeAttribute('src');
+    return;
+  }
+
+  editPosterPreviewWrap.hidden = false;
+  if (isImgBbViewerUrl(extracted)) {
+    editPosterPreviewImg.hidden = true;
+    editPosterPreviewImg.removeAttribute('src');
+    editPosterPreviewStatus.className = 'poster-preview-status is-error';
+    editPosterPreviewStatus.textContent =
+      'Viewer link detected (ibb.co/...). On ImgBB, pick "Direct links" (i.ibb.co/...) or "HTML full linked".';
+    return;
+  }
+
+  editPosterPreviewImg.hidden = false;
+  editPosterPreviewStatus.className = 'poster-preview-status';
+  editPosterPreviewStatus.textContent = 'Loading poster preview...';
+  editPosterPreviewImg.onload = () => {
+    editPosterPreviewStatus.className = 'poster-preview-status';
+    editPosterPreviewStatus.textContent = 'Poster image loaded and ready.';
+  };
+  editPosterPreviewImg.onerror = () => {
+    editPosterPreviewImg.hidden = true;
+    editPosterPreviewStatus.className = 'poster-preview-status is-error';
+    editPosterPreviewStatus.textContent =
+      'Could not load image from this URL. Make sure it points directly to an image file.';
+  };
+  editPosterPreviewImg.src = extracted;
 }
 
 function openDeleteModal(item) {
@@ -405,6 +453,7 @@ async function handleTogglePublished(item) {
       published: nextPublished,
       updatedAt: serverTimestamp(),
     });
+    invalidateCatalogCache();
     showDashboardFeedback(`Updated "${item.title}" to ${nextPublished ? 'Published' : 'Draft'}.`);
     await loadAdminCatalog();
   } catch (err) {
@@ -427,6 +476,12 @@ async function handleSaveTitle(event) {
 
   if (!title) {
     editorErrorBanner.textContent = 'Please enter a title name.';
+    editorErrorBanner.hidden = false;
+    return;
+  }
+  if (isImgBbViewerUrl(posterUrl)) {
+    editorErrorBanner.textContent =
+      'That is an ImgBB viewer page link (ibb.co/...), not an image file. On ImgBB, choose "Direct links" (i.ibb.co/...) or "HTML full linked".';
     editorErrorBanner.hidden = false;
     return;
   }
@@ -518,6 +573,7 @@ async function handleSaveTitle(event) {
     }
 
     await batch.commit();
+    invalidateCatalogCache();
     editorDialog.close();
     showDashboardFeedback(`Saved "${title}".`);
     await loadAdminCatalog();
@@ -551,6 +607,7 @@ async function handleConfirmDelete() {
     batch.delete(doc(db, 'titles', target.id));
     batch.delete(doc(db, 'links', target.id));
     await batch.commit();
+    invalidateCatalogCache();
     deleteDialog.close();
     showDashboardFeedback(`Deleted "${target.title}".`);
     await loadAdminCatalog();
@@ -608,6 +665,7 @@ async function handleLoadSampleCatalog() {
     }
 
     await batch.commit();
+    invalidateCatalogCache();
     showDashboardFeedback(`Loaded ${added} sample titles into Firestore.`);
     await loadAdminCatalog();
   } catch (err) {
@@ -732,6 +790,7 @@ emptySeedBtn.addEventListener('click', handleLoadSampleCatalog);
 
 editorCloseBtn.addEventListener('click', () => editorDialog.close());
 editorCancelBtn.addEventListener('click', () => editorDialog.close());
+editPosterInput.addEventListener('input', updatePosterPreview);
 editorForm.addEventListener('submit', handleSaveTitle);
 
 deleteCloseBtn.addEventListener('click', () => deleteDialog.close());

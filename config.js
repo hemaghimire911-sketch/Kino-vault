@@ -84,6 +84,17 @@ export function extractPosterUrl(input) {
   return trimmed;
 }
 
+export function isImgBbViewerUrl(url) {
+  if (typeof url !== 'string') return false;
+  try {
+    const parsed = new URL(url.trim());
+    const host = parsed.hostname.toLowerCase();
+    return (host === 'ibb.co' || host === 'www.ibb.co') && /^\/[a-zA-Z0-9_-]+\/?$/.test(parsed.pathname);
+  } catch {
+    return false;
+  }
+}
+
 export function isSafeVideoUrl(url) {
   if (typeof url !== 'string') return false;
   const trimmed = url.trim();
@@ -112,5 +123,38 @@ export function makeTitleId(titleText) {
       .slice(0, 48) || 'title';
   const suffix = Math.random().toString(36).slice(2, 8);
   return `${base}-${suffix}`;
+}
+
+export const CATALOG_CACHE_KEY = 'kinovault_catalog_cache_v1';
+export const CATALOG_CACHE_TTL_MS = 5 * 60 * 1000;
+
+export function serializeCatalogForCache(items, nowMs = Date.now()) {
+  return JSON.stringify({
+    cachedAt: nowMs,
+    items: items.map((item) => ({
+      id: item.id,
+      title: item.title,
+      type: item.type,
+      posterUrl: item.posterUrl,
+      description: item.description,
+      published: Boolean(item.published),
+      unlockCount: Number(item.unlockCount) || 0,
+      createdAtMs: item.createdAt?.toMillis
+        ? item.createdAt.toMillis()
+        : Number(item.createdAtMs) || 0,
+    })),
+  });
+}
+
+export function parseCachedCatalog(rawJson, nowMs = Date.now(), ttlMs = CATALOG_CACHE_TTL_MS) {
+  if (typeof rawJson !== 'string' || !rawJson) return null;
+  try {
+    const parsed = JSON.parse(rawJson);
+    if (!parsed || !Array.isArray(parsed.items)) return null;
+    if (typeof parsed.cachedAt !== 'number' || nowMs - parsed.cachedAt > ttlMs) return null;
+    return parsed.items;
+  } catch {
+    return null;
+  }
 }
 

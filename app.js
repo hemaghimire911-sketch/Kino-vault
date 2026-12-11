@@ -23,6 +23,9 @@ import {
   extractPosterUrl,
   isSafeVideoUrl,
   computeRingDashOffset,
+  CATALOG_CACHE_KEY,
+  serializeCatalogForCache,
+  parseCachedCatalog,
 } from './config.js';
 
 export function getRequiredSteps() {
@@ -337,6 +340,18 @@ async function initHomePage() {
     }
 
     try {
+      const cachedRaw = localStorage.getItem(CATALOG_CACHE_KEY);
+      const cachedItems = parseCachedCatalog(cachedRaw);
+      if (cachedItems) {
+        allTitles = cachedItems;
+        renderCards();
+        return;
+      }
+    } catch {
+      // Ignore storage read issues
+    }
+
+    try {
       await testConnection();
       const q = query(
         collection(db, 'titles'),
@@ -351,6 +366,11 @@ async function initHomePage() {
           const bMs = b.createdAt?.toMillis ? b.createdAt.toMillis() : 0;
           return bMs - aMs;
         });
+      try {
+        localStorage.setItem(CATALOG_CACHE_KEY, serializeCatalogForCache(allTitles));
+      } catch {
+        // Ignore storage write issues
+      }
       renderCards();
     } catch (err) {
       gridEl.hidden = true;

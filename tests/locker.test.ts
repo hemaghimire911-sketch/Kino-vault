@@ -8,9 +8,12 @@ import {
   AD_SLOTS,
   filterCatalogItems,
   extractPosterUrl,
+  isImgBbViewerUrl,
   isSafeVideoUrl,
   computeRingDashOffset,
   makeTitleId,
+  serializeCatalogForCache,
+  parseCachedCatalog,
 } from '../config.js';
 
 test('config defaults match specification', () => {
@@ -60,6 +63,8 @@ test('extractPosterUrl extracts image URL from ImgBB HTML and BBCode embeds', ()
     extractPosterUrl('  https://i.ibb.co/xyz/direct.jpg  '),
     'https://i.ibb.co/xyz/direct.jpg'
   );
+  assert.equal(isImgBbViewerUrl('https://ibb.co/G3kdz9j8'), true);
+  assert.equal(isImgBbViewerUrl('https://i.ibb.co/4gMFh2xX/IMG-6051.jpg'), false);
 });
 
 test('isSafeVideoUrl allows any valid http/https destination link while blocking unsafe schemes', () => {
@@ -86,4 +91,13 @@ test('makeTitleId produces Firestore-rule compliant document IDs', () => {
   const id = makeTitleId('Shadow of the Joseon Palace!!');
   assert.match(id, /^[a-zA-Z0-9_\-]+$/);
   assert.ok(id.length >= 1 && id.length <= 128);
+});
+
+test('catalog cache serializes cleanly and expires after TTL', () => {
+  const raw = serializeCatalogForCache(
+    [{ id: '1', title: 'Test', type: 'Drama', posterUrl: 'https://i.ibb.co/a/b.jpg', description: '', published: true, unlockCount: 4 }],
+    1000
+  );
+  assert.equal(parseCachedCatalog(raw, 2000, 5000)?.length, 1);
+  assert.equal(parseCachedCatalog(raw, 7000, 5000), null);
 });
