@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Unlock Title — KinoVault</title>
+    <meta
+      name="description"
+      content="Complete the verification steps to unlock your Dailymotion stream link."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Outfit:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body data-page="title">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a href="./index.html" class="brand-mark">Kino<span>Vault</span></a>
+        <a href="./index.html" class="topbar-action">All Titles</a>
+      </div>
+    </header>
+
+    <main class="page-main">
+      <a id="back-to-catalog" href="./index.html" class="back-link">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m15 18-6-6 6-6"></path>
+        </svg>
+        Back to Catalog
+      </a>
+
+      <section id="title-loading" class="state-panel">
+        <h2>Loading title...</h2>
+        <p>Preparing verification details.</p>
+      </section>
+
+      <section id="title-error" class="state-panel" hidden>
+        <h2 id="title-error-heading">Title not available</h2>
+        <p id="title-error-msg">This title may be unpublished or removed.</p>
+        <a href="./index.html" class="btn btn-primary btn-sm">Return to Catalog</a>
+      </section>
+
+      <article id="title-layout" class="title-layout" hidden>
+        <div class="detail-poster-card">
+          <div id="detail-poster-frame" class="poster-frame">
+            <img
+              id="detail-poster-img"
+              class="poster-img"
+              alt=""
+              referrerpolicy="no-referrer"
+            />
+            <div id="detail-poster-fallback" class="poster-fallback" hidden>
+              <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+                <path d="m10 9 5 3-5 3V9Z"></path>
+              </svg>
+              <span id="detail-poster-fallback-title"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="detail-info-panel">
+          <div class="detail-header">
+            <div class="detail-kicker">
+              <span id="detail-type" class="accent-text">Drama</span>
+              <span aria-hidden="true">&middot;</span>
+              <span id="detail-unlock-count" class="tabular-nums">0 unlocks</span>
+            </div>
+            <h1 id="detail-title" class="detail-title"></h1>
+            <p id="detail-description" class="detail-description"></p>
+          </div>
+
+          <section class="locker-card" aria-label="Content unlock verification">
+            <div class="locker-progress-header">
+              <div id="progress-ring-wrap" class="ring-wrap">
+                <svg class="ring-svg" viewBox="0 0 84 84" aria-hidden="true">
+                  <circle class="ring-track" cx="42" cy="42" r="36"></circle>
+                  <circle
+                    id="ring-fill"
+                    class="ring-fill"
+                    cx="42"
+                    cy="42"
+                    r="36"
+                  ></circle>
+                </svg>
+                <span id="ring-label" class="ring-label tabular-nums">0/3</span>
+              </div>
+
+              <div class="locker-status-copy">
+                <h2 id="locker-heading">Content Locked</h2>
+                <p id="locker-subtext">Complete 3 quick steps to reveal the watch link.</p>
+              </div>
+            </div>
+
+            <!-- Initial state: Big Unlock CTA -->
+            <div id="locker-start-panel" class="locker-actions-stack">
+              <button id="start-unlock-btn" class="btn btn-primary btn-lg" type="button">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                </svg>
+                <span id="start-unlock-label">Unlock</span>
+              </button>
+            </div>
+
+            <!-- Active ad step state -->
+            <div id="locker-step-panel" class="locker-actions-stack" hidden>
+              <div class="step-bar">
+                <span id="step-indicator" class="step-bar-label">Step 1 of 3</span>
+                <span id="countdown-readout" class="countdown-readout" aria-live="polite">15s</span>
+              </div>
+
+              <div id="visibility-banner" class="visibility-banner" role="status" hidden>
+                Timer paused while tab is hidden. Return to this tab to continue.
+              </div>
+
+              <div id="ad-slot-box" class="ad-slot-box" aria-label="Sponsored verification step"></div>
+
+              <button id="next-step-btn" class="btn btn-primary btn-lg" type="button" disabled>
+                Wait 15s...
+              </button>
+            </div>
+
+            <!-- Unlocked state -->
+            <div id="locker-unlocked-panel" class="locker-actions-stack" hidden>
+              <div class="unlocked-panel">
+                <div class="unlocked-panel-head">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                    <path d="m9 11 3 3L22 4"></path>
+                  </svg>
+                  <span>Unlocked</span>
+                </div>
+                <p id="redirect-status-text" class="redirect-note">
+                  Redirecting to your link in <span id="redirect-seconds" class="tabular-nums">3</span>s...
+                </p>
+              </div>
+
+              <a
+                id="watch-now-btn"
+                class="btn btn-success btn-lg"
+                href="#"
+                rel="noopener noreferrer"
+              >
+                Watch Now
+              </a>
+
+              <button id="cancel-redirect-btn" class="btn btn-secondary btn-sm" type="button">
+                Cancel Auto-Redirect
+              </button>
+            </div>
+          </section>
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer">
+      <span>KinoVault Content Locker</span>
+    </footer>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

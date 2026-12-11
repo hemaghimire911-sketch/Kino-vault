@@ -1,0 +1,89 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  ADMIN_EMAIL,
+  REQUIRED_ADS,
+  STEP_DURATION_SECONDS,
+  REDIRECT_DELAY_SECONDS,
+  AD_SLOTS,
+  filterCatalogItems,
+  extractPosterUrl,
+  isSafeVideoUrl,
+  computeRingDashOffset,
+  makeTitleId,
+} from '../config.js';
+
+test('config defaults match specification', () => {
+  assert.equal(REQUIRED_ADS, 3);
+  assert.equal(STEP_DURATION_SECONDS, 15);
+  assert.equal(REDIRECT_DELAY_SECONDS, 3);
+  assert.equal(AD_SLOTS.length, 3);
+  assert.ok(ADMIN_EMAIL.includes('@'));
+});
+
+test('filterCatalogItems excludes unpublished items and filters by type and search', () => {
+  const items = [
+    { id: '1', title: 'Joseon Palace', type: 'Drama', description: 'Royal intrigue', published: true },
+    { id: '2', title: 'Astral Blade', type: 'Anime', description: 'Fantasy swords', published: true },
+    { id: '3', title: 'Secret Draft', type: 'Drama', description: 'Unpublished', published: false },
+  ];
+
+  assert.equal(filterCatalogItems(items, 'All', '').length, 2);
+  assert.deepEqual(
+    filterCatalogItems(items, 'Anime', '').map((x: { id: string }) => x.id),
+    ['2']
+  );
+  assert.deepEqual(
+    filterCatalogItems(items, 'Drama', 'draft').map((x: { id: string }) => x.id),
+    []
+  );
+  assert.deepEqual(
+    filterCatalogItems(items, 'All', 'palace').map((x: { id: string }) => x.id),
+    ['1']
+  );
+});
+
+test('extractPosterUrl extracts image URL from ImgBB HTML and BBCode embeds', () => {
+  assert.equal(
+    extractPosterUrl('<a href="https://ibb.co/abc"><img src="https://i.ibb.co/xyz/poster.jpg" alt="poster" border="0"></a>'),
+    'https://i.ibb.co/xyz/poster.jpg'
+  );
+  assert.equal(
+    extractPosterUrl("<img src='https://i.ibb.co/xyz/poster2.png' />"),
+    'https://i.ibb.co/xyz/poster2.png'
+  );
+  assert.equal(
+    extractPosterUrl('[url=https://ibb.co/abc][img]https://i.ibb.co/xyz/poster3.webp[/img][/url]'),
+    'https://i.ibb.co/xyz/poster3.webp'
+  );
+  assert.equal(
+    extractPosterUrl('  https://i.ibb.co/xyz/direct.jpg  '),
+    'https://i.ibb.co/xyz/direct.jpg'
+  );
+});
+
+test('isSafeVideoUrl allows any valid http/https destination link while blocking unsafe schemes', () => {
+  assert.equal(isSafeVideoUrl('https://www.dailymotion.com/video/x8sample1'), true);
+  assert.equal(isSafeVideoUrl('https://drive.google.com/file/d/123/view'), true);
+  assert.equal(isSafeVideoUrl('https://mega.nz/file/abc#key'), true);
+  assert.equal(isSafeVideoUrl('https://example.org/watch?ep=4'), true);
+  assert.equal(isSafeVideoUrl('http://stream.example.com/v/1'), true);
+
+  assert.equal(isSafeVideoUrl('javascript:alert(1)'), false);
+  assert.equal(isSafeVideoUrl('data:text/html,<script>alert(1)</script>'), false);
+  assert.equal(isSafeVideoUrl('not a url'), false);
+});
+
+test('computeRingDashOffset computes accurate SVG stroke offsets', () => {
+  const full = 2 * Math.PI * 36;
+  assert.ok(Math.abs(computeRingDashOffset(0, 3, 36) - full) < 0.001);
+  assert.ok(Math.abs(computeRingDashOffset(3, 3, 36) - 0) < 0.001);
+  assert.ok(Math.abs(computeRingDashOffset(1, 3, 36) - full * (2 / 3)) < 0.001);
+  assert.ok(Math.abs(computeRingDashOffset(5, 3, 36) - 0) < 0.001);
+});
+
+test('makeTitleId produces Firestore-rule compliant document IDs', () => {
+  const id = makeTitleId('Shadow of the Joseon Palace!!');
+  assert.match(id, /^[a-zA-Z0-9_\-]+$/);
+  assert.ok(id.length >= 1 && id.length <= 128);
+});

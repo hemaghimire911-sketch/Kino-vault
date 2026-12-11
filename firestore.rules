@@ -1,0 +1,140 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Helpers
+    // -------------------------------------------------------------------------
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Update this email to match ADMIN_EMAIL in config.js
+    function isAdmin() {
+      return isSignedIn()
+        && request.auth.token.email == 'hemaghimire911@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validation Blueprints
+    // -------------------------------------------------------------------------
+
+    function isValidTitle(data) {
+      return data.keys().hasAll([
+          'title', 'type', 'posterUrl', 'description',
+          'published', 'unlockCount', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'type', 'posterUrl', 'description',
+          'published', 'unlockCount', 'createdAt', 'updatedAt'
+        ])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.type is string && data.type in ['Drama', 'Anime']
+        && data.posterUrl is string && data.posterUrl.size() >= 1 && data.posterUrl.size() <= 1000
+        && data.description is string && data.description.size() <= 3000
+        && data.published is bool
+        && data.unlockCount is int && data.unlockCount >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLink(data, titleId) {
+      return data.keys().hasAll(['titleId', 'dailymotionUrl', 'updatedAt'])
+        && data.keys().hasOnly(['titleId', 'dailymotionUrl', 'updatedAt'])
+        && data.titleId is string && data.titleId == titleId
+        && data.dailymotionUrl is string
+        && data.dailymotionUrl.size() >= 8
+        && data.dailymotionUrl.size() <= 1000
+        && data.dailymotionUrl.matches('^https?://[^\\s]+$')
+        && data.updatedAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /titles/{titleId}
+    // -------------------------------------------------------------------------
+
+    match /titles/{titleId} {
+      // Visitors can only read published titles; admin can read all
+      allow get: if isValidId(titleId) && (existing().published == true || isAdmin());
+      allow list: if existing().published == true || isAdmin();
+
+      // Only verified admin can create or delete titles
+      allow create: if isAdmin()
+        && isValidId(titleId)
+        && isValidTitle(incoming())
+        && incoming().unlockCount == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      // Action-Based Update:
+      // 1) Admin can edit any non-immutable fields
+      // 2) Public visitors can increment unlockCount by +1 on published titles
+      allow update: if isValidId(titleId)
+        && isValidTitle(incoming())
+        && incoming().createdAt == existing().createdAt
+        && (
+          (isAdmin() && incoming().updatedAt == request.time) ||
+          (
+            existing().published == true
+            && incoming().updatedAt == existing().updatedAt
+            && incoming().diff(existing()).affectedKeys().hasOnly(['unlockCount'])
+            && incoming().unlockCount == existing().unlockCount + 1
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(titleId);
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /links/{titleId}
+    // -------------------------------------------------------------------------
+
+    match /links/{titleId} {
+      // Never allow listing/scraping all links by visitors
+      allow list: if isAdmin();
+
+      // Single-doc get allowed for admin, or for published titles (fetched after step 3)
+      allow get: if isValidId(titleId) && (
+        isAdmin() ||
+        (
+          exists(/databases/$(database)/documents/titles/$(titleId)) &&
+          get(/databases/$(database)/documents/titles/$(titleId)).data.published == true
+        )
+      );
+
+      // Only verified admin can write links, and parent title must exist (or be created in same batch)
+      allow create: if isAdmin()
+        && isValidId(titleId)
+        && isValidLink(incoming(), titleId)
+        && existsAfter(/databases/$(database)/documents/titles/$(titleId))
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(titleId)
+        && isValidLink(incoming(), titleId)
+        && incoming().updatedAt == request.time;
+
+      allow delete: if isAdmin() && isValidId(titleId);
+    }
+  }
+}

@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Admin — KinoVault</title>
+    <meta
+      name="description"
+      content="Manage Drama and Anime titles, Dailymotion links, and unlock counts."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Outfit:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body data-page="admin">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a href="./index.html" class="brand-mark">Kino<span>Vault</span></a>
+        <nav class="topbar-nav" aria-label="Primary">
+          <a href="./index.html" class="nav-link">Catalog</a>
+          <a href="./admin.html" class="nav-link" aria-current="page">Admin</a>
+        </nav>
+        <button id="header-signout-btn" class="topbar-action" type="button" hidden>
+          Sign Out
+        </button>
+      </div>
+    </header>
+
+    <main class="page-main">
+      <!-- Auth Checking -->
+      <section id="admin-auth-loading" class="state-panel">
+        <h2>Checking session...</h2>
+        <p>Connecting to Firebase Authentication.</p>
+      </section>
+
+      <!-- Login Form -->
+      <section id="admin-login-section" class="auth-shell" hidden>
+        <h1>Admin Sign In</h1>
+        <p>Restricted to the configured administrator account.</p>
+
+        <div id="auth-error-banner" class="alert-banner alert-error" role="alert" hidden></div>
+
+        <div id="verify-email-banner" class="alert-banner alert-info" hidden>
+          <span>Your admin email is not verified yet. Check your inbox or send a verification link.</span>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button id="send-verify-btn" class="btn btn-primary btn-sm" type="button">
+              Send Verification Email
+            </button>
+            <button id="recheck-verify-btn" class="btn btn-secondary btn-sm" type="button">
+              I Verified It
+            </button>
+            <button id="verify-signout-btn" class="btn btn-secondary btn-sm" type="button">
+              Sign Out
+            </button>
+          </div>
+        </div>
+
+        <form id="login-form" class="form-stack">
+          <div class="field-group">
+            <label for="login-email" class="field-label">Admin Email</label>
+            <input
+              id="login-email"
+              class="field-input"
+              type="email"
+              autocomplete="email"
+              required
+              placeholder="you@example.com"
+            />
+          </div>
+
+          <div class="field-group">
+            <label for="login-password" class="field-label">Password</label>
+            <input
+              id="login-password"
+              class="field-input"
+              type="password"
+              autocomplete="current-password"
+              required
+              placeholder="Enter password"
+            />
+          </div>
+
+          <button id="login-submit-btn" class="btn btn-primary btn-lg" type="submit">
+            Sign In
+          </button>
+        </form>
+      </section>
+
+      <!-- Admin Dashboard -->
+      <section id="admin-dashboard" hidden>
+        <div class="admin-header">
+          <div>
+            <h1>Content Dashboard</h1>
+            <p id="admin-account-line">Signed in as admin</p>
+          </div>
+          <div class="admin-header-actions">
+            <button id="seed-sample-btn" class="btn btn-secondary btn-sm" type="button">
+              Load Sample Catalog
+            </button>
+            <button id="add-title-btn" class="btn btn-primary btn-sm" type="button">
+              Add Title
+            </button>
+          </div>
+        </div>
+
+        <div class="kpi-grid" aria-label="Catalog summary">
+          <div class="kpi-card">
+            <div class="kpi-label">Total Titles</div>
+            <div id="kpi-total-titles" class="kpi-value">0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Published</div>
+            <div id="kpi-published-titles" class="kpi-value">0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Total Unlocks</div>
+            <div id="kpi-total-unlocks" class="kpi-value">0</div>
+          </div>
+        </div>
+
+        <div id="dashboard-feedback" class="alert-banner alert-info" style="margin-bottom: 16px;" hidden></div>
+
+        <div id="admin-list" class="admin-list"></div>
+
+        <section id="admin-empty" class="state-panel" hidden>
+          <h2>No titles in Firestore yet</h2>
+          <p>Add your first Drama or Anime title, or load 4 sample titles to test the flow right away.</p>
+          <div style="display: flex; gap: 10px; flex-wrap: wrap; justify-content: center;">
+            <button id="empty-add-btn" class="btn btn-primary btn-sm" type="button">
+              Add First Title
+            </button>
+            <button id="empty-seed-btn" class="btn btn-secondary btn-sm" type="button">
+              Load Sample Catalog
+            </button>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <!-- Add / Edit Title Modal -->
+    <dialog id="title-editor-dialog" class="editor-dialog" aria-labelledby="editor-dialog-title">
+      <div class="dialog-inner">
+        <div class="dialog-head">
+          <h2 id="editor-dialog-title">Add Title</h2>
+          <button id="editor-close-btn" class="dialog-close" type="button" aria-label="Close dialog">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 6 6 18"></path>
+              <path d="m6 6 12 12"></path>
+            </svg>
+          </button>
+        </div>
+
+        <div id="editor-error-banner" class="alert-banner alert-error" style="margin-bottom: 14px;" hidden></div>
+
+        <form id="title-editor-form" class="form-stack">
+          <input id="edit-title-id" type="hidden" />
+
+          <div class="field-group">
+            <label for="edit-title" class="field-label">Title Name</label>
+            <input
+              id="edit-title"
+              class="field-input"
+              type="text"
+              maxlength="160"
+              required
+              placeholder="e.g. Shadow of the Joseon Palace"
+            />
+          </div>
+
+          <div class="field-group">
+            <label for="edit-type" class="field-label">Type</label>
+            <select id="edit-type" class="field-select" required>
+              <option value="Drama">Drama</option>
+              <option value="Anime">Anime</option>
+            </select>
+          </div>
+
+          <div class="field-group">
+            <label for="edit-poster-url" class="field-label">Poster Image URL or ImgBB Embed</label>
+            <input
+              id="edit-poster-url"
+              class="field-input"
+              type="text"
+              maxlength="2000"
+              required
+              placeholder="Paste https://... or ImgBB embed code"
+            />
+          </div>
+
+          <div class="field-group">
+            <label for="edit-description" class="field-label">Description</label>
+            <textarea
+              id="edit-description"
+              class="field-textarea"
+              maxlength="3000"
+              placeholder="Short synopsis shown on the unlock page..."
+            ></textarea>
+          </div>
+
+          <div class="field-group">
+            <label for="edit-dailymotion-url" class="field-label">Destination Link URL</label>
+            <input
+              id="edit-dailymotion-url"
+              class="field-input"
+              type="url"
+              maxlength="1000"
+              required
+              placeholder="https://example.com/..."
+            />
+          </div>
+
+          <label class="toggle-row" for="edit-published">
+            <span>
+              <strong>Published</strong>
+              <span style="display: block; font-size: 0.8rem; color: var(--text-secondary);">
+                Visible to visitors on the home catalog
+              </span>
+            </span>
+            <input id="edit-published" class="toggle-switch" type="checkbox" checked />
+          </label>
+
+          <div class="dialog-actions">
+            <button id="editor-cancel-btn" class="btn btn-secondary" type="button">
+              Cancel
+            </button>
+            <button id="editor-save-btn" class="btn btn-primary" type="submit">
+              Save Title
+            </button>
+          </div>
+        </form>
+      </div>
+    </dialog>
+
+    <!-- Delete Confirmation Modal -->
+    <dialog id="delete-dialog" class="editor-dialog" aria-labelledby="delete-dialog-title">
+      <div class="dialog-inner">
+        <div class="dialog-head">
+          <h2 id="delete-dialog-title">Delete Title</h2>
+          <button id="delete-close-btn" class="dialog-close" type="button" aria-label="Close dialog">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 6 6 18"></path>
+              <path d="m6 6 12 12"></path>
+            </svg>
+          </button>
+        </div>
+        <p id="delete-dialog-body" style="margin: 0 0 18px; color: var(--text-secondary);">
+          Are you sure you want to delete this title and its Dailymotion link?
+        </p>
+        <div class="dialog-actions">
+          <button id="delete-cancel-btn" class="btn btn-secondary" type="button">Cancel</button>
+          <button id="delete-confirm-btn" class="btn btn-danger" type="button">Delete</button>
+        </div>
+      </div>
+    </dialog>
+
+    <footer class="site-footer">
+      <span>KinoVault Admin Console</span>
+    </footer>
+
+    <script type="module" src="./admin.js"></script>
+  </body>
+</html>

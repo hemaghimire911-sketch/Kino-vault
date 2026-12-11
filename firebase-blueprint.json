@@ -1,0 +1,97 @@
+{
+  "entities": {
+    "Title": {
+      "title": "Title",
+      "description": "Publicly cataloged Drama or Anime title metadata without the locked video link.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Display name of the Drama or Anime title.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "type": {
+          "type": "string",
+          "enum": ["Drama", "Anime"],
+          "description": "Content category."
+        },
+        "posterUrl": {
+          "type": "string",
+          "description": "HTTPS URL or local asset path to the vertical poster image.",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "description": {
+          "type": "string",
+          "description": "Synopsis shown on the title unlock page.",
+          "maxLength": 3000
+        },
+        "published": {
+          "type": "boolean",
+          "description": "Controls whether visitors can discover and unlock the title."
+        },
+        "unlockCount": {
+          "type": "integer",
+          "description": "Total completed 3-step unlocks."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-modified timestamp."
+        }
+      },
+      "required": [
+        "title",
+        "type",
+        "posterUrl",
+        "description",
+        "published",
+        "unlockCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Link": {
+      "title": "Link",
+      "description": "Protected Dailymotion destination URL stored separately from public catalog metadata.",
+      "type": "object",
+      "properties": {
+        "titleId": {
+          "type": "string",
+          "description": "Matching ID of the parent Title document.",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "maxLength": 128
+        },
+        "dailymotionUrl": {
+          "type": "string",
+          "description": "Destination website or video URL revealed only after step 3 completes.",
+          "minLength": 8,
+          "maxLength": 1000,
+          "pattern": "^https?://.+"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-modified timestamp."
+        }
+      },
+      "required": ["titleId", "dailymotionUrl", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/titles/{titleId}": {
+      "schema": { "$ref": "#/entities/Title" },
+      "description": "Catalog entries visible to visitors when published == true."
+    },
+    "/links/{titleId}": {
+      "schema": { "$ref": "#/entities/Link" },
+      "description": "Protected Dailymotion links keyed by titleId; never publicly listable."
+    }
+  }
+}
