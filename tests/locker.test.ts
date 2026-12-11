@@ -15,6 +15,7 @@ import {
   makeTitleId,
   serializeCatalogForCache,
   parseCachedCatalog,
+  isThirdPartyVideoAdLog,
 } from '../config.js';
 
 test('config defaults match specification', () => {
@@ -126,3 +127,18 @@ test('catalog cache serializes cleanly and expires after TTL', () => {
   assert.equal(parseCachedCatalog(raw, 2000, 5000)?.length, 1);
   assert.equal(parseCachedCatalog(raw, 7000, 5000), null);
 });
+
+test('isThirdPartyVideoAdLog matches only third-party VAST video element errors', () => {
+  assert.equal(
+    isThirdPartyVideoAdLog(['Error on video element with code 3 and message Media failed to decode']),
+    true
+  );
+  assert.equal(
+    isThirdPartyVideoAdLog(['Error on video element with code 4 and message MEDIA_ELEMENT_ERROR: Format error']),
+    true
+  );
+  assert.equal(isThirdPartyVideoAdLog(['Firestore Error: permission-denied']), false);
+  assert.equal(isThirdPartyVideoAdLog([new Error('boom')]), false);
+  assert.equal(isThirdPartyVideoAdLog([]), false);
+});
+

@@ -28,6 +28,7 @@ import {
   CATALOG_CACHE_KEY,
   serializeCatalogForCache,
   parseCachedCatalog,
+  isThirdPartyVideoAdLog,
 } from './config.js';
 
 export function getRequiredSteps() {
@@ -997,6 +998,19 @@ async function initTitlePage() {
 // ============================================================================
 
 if (typeof document !== 'undefined') {
+  if (!window.__kvVideoAdGuardInstalled) {
+    window.__kvVideoAdGuardInstalled = true;
+    const origError = console.error;
+    console.error = (...args) => {
+      if (isThirdPartyVideoAdLog(args)) {
+        if (typeof console.warn === 'function') {
+          console.warn(...args);
+        }
+        return;
+      }
+      origError.apply(console, args);
+    };
+  }
   const page = document.body?.dataset?.page;
   if (!isDemoMode && (page === 'home' || page === 'title')) {
     testConnection();

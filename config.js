@@ -204,3 +204,9 @@ export function parseCachedCatalog(rawJson, nowMs = Date.now(), ttlMs = CATALOG_
   }
 }
 
+export function isThirdPartyVideoAdLog(args) {
+  if (!Array.isArray(args) || args.length === 0) return false;
+  const first = args[0];
+  return typeof first === 'string' && /^Error on video element with code \d+ and message\b/i.test(first);
+}
+

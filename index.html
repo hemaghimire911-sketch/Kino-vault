@@ -23,6 +23,54 @@
       rel="stylesheet"
     />
     <link rel="stylesheet" href="./style.css" />
+    <script>
+      (function () {
+        if (window.__kvVideoAdGuardInstalled) return;
+        window.__kvVideoAdGuardInstalled = true;
+        var origError = console.error;
+        console.error = function () {
+          var first = arguments.length ? arguments[0] : null;
+          if (typeof first === 'string' && /^Error on video element with code \d+ and message\b/i.test(first)) {
+            if (typeof console.warn === 'function') {
+              return console.warn.apply(console, arguments);
+            }
+            return;
+          }
+          return origError.apply(console, arguments);
+        };
+        document.addEventListener(
+          'error',
+          function (evt) {
+            var target = evt && evt.target;
+            if (!target || target.tagName !== 'VIDEO' || !target.error) return;
+            if (target.closest('main, header, footer')) return;
+            if (target.error.code !== 3 && target.error.code !== 4) return;
+            window.setTimeout(function () {
+              if (!target.error || !target.paused) return;
+              var container = target.closest('.rmp-container');
+              if (!container) {
+                var node = target;
+                while (node && node.parentElement && node.parentElement !== document.body) {
+                  node = node.parentElement;
+                }
+                if (node && node.parentElement === document.body) {
+                  container = node;
+                }
+              }
+              if (container) {
+                var closeBtn = container.querySelector('[class*="close" i], [aria-label*="close" i]');
+                if (closeBtn && typeof closeBtn.click === 'function') {
+                  closeBtn.click();
+                } else {
+                  container.style.display = 'none';
+                }
+              }
+            }, 1200);
+          },
+          true
+        );
+      })();
+    </script>
     <script data-cfasync="false" src="https://aarems.org/1/af693d50d0467ce6c22a3ba9136b5343"></script>
   </head>
   <body data-page="home">
