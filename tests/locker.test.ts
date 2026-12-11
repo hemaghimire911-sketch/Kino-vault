@@ -15,6 +15,8 @@ import {
   makeTitleId,
   serializeCatalogForCache,
   parseCachedCatalog,
+  findCachedTitleById,
+  haveCatalogListsChanged,
   isThirdPartyVideoAdLog,
 } from '../config.js';
 
@@ -140,5 +142,41 @@ test('isThirdPartyVideoAdLog matches only third-party VAST video element errors'
   assert.equal(isThirdPartyVideoAdLog(['Firestore Error: permission-denied']), false);
   assert.equal(isThirdPartyVideoAdLog([new Error('boom')]), false);
   assert.equal(isThirdPartyVideoAdLog([]), false);
+});
+
+test('findCachedTitleById hydrates published title metadata and haveCatalogListsChanged detects diffs', () => {
+  const baseItems = [
+    {
+      id: 't-1',
+      title: 'Ice Giant',
+      type: 'Drama',
+      posterUrl: 'https://i.ibb.co/a/b.jpg',
+      description: 'Synopsis',
+      published: true,
+      unlockCount: 12,
+    },
+    {
+      id: 't-2',
+      title: 'Hidden Draft',
+      type: 'Anime',
+      posterUrl: 'https://i.ibb.co/a/c.jpg',
+      description: 'Draft',
+      published: false,
+      unlockCount: 0,
+    },
+  ];
+  const raw = serializeCatalogForCache(baseItems, 1000);
+  const found = findCachedTitleById(raw, 't-1');
+  assert.equal(found?.title, 'Ice Giant');
+  assert.equal(found?.unlockCount, 12);
+  assert.equal(findCachedTitleById(raw, 't-2'), null);
+  assert.equal(findCachedTitleById(raw, 'missing'), null);
+
+  assert.equal(haveCatalogListsChanged(baseItems, [{ ...baseItems[0] }, { ...baseItems[1] }]), false);
+  assert.equal(
+    haveCatalogListsChanged(baseItems, [{ ...baseItems[0], unlockCount: 13 }, { ...baseItems[1] }]),
+    true
+  );
+  assert.equal(haveCatalogListsChanged(baseItems, [baseItems[0]]), true);
 });
 

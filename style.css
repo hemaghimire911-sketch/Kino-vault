@@ -105,10 +105,16 @@ button {
   top: 0;
   z-index: 40;
   height: 56px;
-  background: rgba(9, 10, 15, 0.88);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: rgba(9, 10, 15, 0.95);
   border-bottom: 1px solid var(--border-subtle);
+}
+
+@media (min-width: 768px) and (hover: hover) {
+  .topbar {
+    background: rgba(9, 10, 15, 0.88);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
 }
 
 .topbar-inner {
@@ -378,6 +384,9 @@ button {
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   overflow: hidden;
+  contain: layout style;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 340px;
   transition: transform 200ms var(--ease-out), border-color 200ms var(--ease-out), background-color 200ms var(--ease-out);
 }
 
@@ -1328,6 +1337,7 @@ dialog.editor-dialog::backdrop {
   background: var(--bg-surface);
   overflow: hidden;
   width: 100%;
+  contain: layout style;
 }
 
 /* Footer */

@@ -204,6 +204,40 @@ export function parseCachedCatalog(rawJson, nowMs = Date.now(), ttlMs = CATALOG_
   }
 }
 
+export function findCachedTitleById(rawJson, titleId) {
+  if (!titleId || typeof rawJson !== 'string' || !rawJson) return null;
+  try {
+    const parsed = JSON.parse(rawJson);
+    if (!parsed || !Array.isArray(parsed.items)) return null;
+    const match = parsed.items.find((item) => item && item.id === titleId && item.published === true);
+    return match ? { ...match } : null;
+  } catch {
+    return null;
+  }
+}
+
+export function haveCatalogListsChanged(prevItems, nextItems) {
+  if (!Array.isArray(prevItems) || !Array.isArray(nextItems)) return true;
+  if (prevItems.length !== nextItems.length) return true;
+  for (let i = 0; i < prevItems.length; i += 1) {
+    const a = prevItems[i];
+    const b = nextItems[i];
+    if (!a || !b) return true;
+    if (
+      a.id !== b.id ||
+      a.title !== b.title ||
+      a.type !== b.type ||
+      a.posterUrl !== b.posterUrl ||
+      a.description !== b.description ||
+      Boolean(a.published) !== Boolean(b.published) ||
+      (Number(a.unlockCount) || 0) !== (Number(b.unlockCount) || 0)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function isThirdPartyVideoAdLog(args) {
   if (!Array.isArray(args) || args.length === 0) return false;
   const first = args[0];

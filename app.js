@@ -1,5 +1,4 @@
 import { initializeApp, getApps, getApp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js';
-import { getAuth } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-auth.js';
 import {
   getFirestore,
   initializeFirestore,
@@ -28,6 +27,8 @@ import {
   CATALOG_CACHE_KEY,
   serializeCatalogForCache,
   parseCachedCatalog,
+  findCachedTitleById,
+  haveCatalogListsChanged,
   isThirdPartyVideoAdLog,
 } from './config.js';
 
@@ -61,24 +62,16 @@ const db = (() => {
     return databaseId ? getFirestore(app, databaseId) : getFirestore(app);
   }
 })();
-const auth = getAuth(app);
-
-const OperationType = {
-  CREATE: 'create',
-  UPDATE: 'update',
-  DELETE: 'delete',
-  LIST: 'list',
-  GET: 'get',
-  WRITE: 'write',
-};
-
 function handleFirestoreError(error, operationType, path) {
+  if (isTransientNetworkError(error)) {
+    testConnection();
+  }
   const errInfo = {
     error: error instanceof Error ? error.message : String(error),
     authInfo: {
-      userId: auth.currentUser?.uid || null,
-      email: auth.currentUser?.email || null,
-      emailVerified: auth.currentUser?.emailVerified ?? null,
+      userId: null,
+      email: null,
+      emailVerified: null,
     },
     operationType,
     path,
@@ -117,6 +110,15 @@ async function testConnection() {
     }
   }
 }
+
+const OperationType = {
+  CREATE: 'create',
+  UPDATE: 'update',
+  DELETE: 'delete',
+  LIST: 'list',
+  GET: 'get',
+  WRITE: 'write',
+};
 
 // ============================================================================
 // Optional Demo Mode (?demo=1) for Offline Verification Only
@@ -297,7 +299,8 @@ async function initHomePage() {
     countEl.textContent = `${filtered.length} ${filtered.length === 1 ? 'title' : 'titles'}`;
 
     const fragment = document.createDocumentFragment();
-    for (const item of filtered) {
+    for (let i = 0; i < filtered.length; i += 1) {
+      const item = filtered[i];
       const card = document.createElement('a');
       card.className = 'title-card';
       const detailUrl = `./title.html?id=${encodeURIComponent(item.id)}${isDemoMode ? '&demo=1' : ''}`;
@@ -309,7 +312,13 @@ async function initHomePage() {
 
       const img = document.createElement('img');
       img.className = 'poster-img';
-      img.loading = 'lazy';
+      img.decoding = 'async';
+      if (i < 4) {
+        img.loading = 'eager';
+        img.fetchPriority = 'high';
+      } else {
+        img.loading = 'lazy';
+      }
       img.setAttribute('referrerpolicy', 'no-referrer');
 
       const fallback = document.createElement('div');
@@ -358,11 +367,12 @@ async function initHomePage() {
     gridEl.appendChild(fragment);
   }
 
+  let searchTimerId = null;
+
   async function loadPublishedTitles() {
     errorEl.hidden = true;
     emptyEl.hidden = true;
     gridEl.hidden = false;
-    countEl.textContent = 'Loading catalog...';
 
     if (isDemoMode) {
       allTitles = getDemoRecords().filter((item) => item.published === true);
@@ -370,18 +380,18 @@ async function initHomePage() {
       return;
     }
 
-    let staleCachedItems = null;
+    let renderedCachedItems = null;
     try {
       const cachedRaw = localStorage.getItem(CATALOG_CACHE_KEY);
-      const cachedItems = parseCachedCatalog(cachedRaw);
-      if (cachedItems) {
-        allTitles = cachedItems;
+      renderedCachedItems = parseCachedCatalog(cachedRaw, Date.now(), Number.MAX_SAFE_INTEGER);
+      if (renderedCachedItems && renderedCachedItems.length > 0) {
+        allTitles = renderedCachedItems;
         renderCards();
-        return;
+      } else {
+        countEl.textContent = 'Loading catalog...';
       }
-      staleCachedItems = parseCachedCatalog(cachedRaw, Date.now(), Number.MAX_SAFE_INTEGER);
     } catch {
-      // Ignore storage read issues
+      countEl.textContent = 'Loading catalog...';
     }
 
     try {
@@ -391,7 +401,7 @@ async function initHomePage() {
         limit(100)
       );
       const snapshot = await withTransientRetry(() => getDocs(q));
-      allTitles = snapshot.docs
+      const freshTitles = snapshot.docs
         .map((docSnap) => ({ id: docSnap.id, ...docSnap.data() }))
         .sort((a, b) => {
           const aMs = a.createdAt?.toMillis ? a.createdAt.toMillis() : 0;
@@ -399,15 +409,17 @@ async function initHomePage() {
           return bMs - aMs;
         });
       try {
-        localStorage.setItem(CATALOG_CACHE_KEY, serializeCatalogForCache(allTitles));
+        localStorage.setItem(CATALOG_CACHE_KEY, serializeCatalogForCache(freshTitles));
       } catch {
         // Ignore storage write issues
       }
-      renderCards();
-    } catch (err) {
-      if (staleCachedItems && staleCachedItems.length > 0) {
-        allTitles = staleCachedItems;
+      const changed = !renderedCachedItems || haveCatalogListsChanged(renderedCachedItems, freshTitles);
+      allTitles = freshTitles;
+      if (changed) {
         renderCards();
+      }
+    } catch (err) {
+      if (renderedCachedItems && renderedCachedItems.length > 0) {
         return;
       }
       gridEl.hidden = true;
@@ -425,10 +437,20 @@ async function initHomePage() {
   searchInput.addEventListener('input', () => {
     searchTerm = searchInput.value;
     searchClear.hidden = searchTerm.length === 0;
-    renderCards();
+    if (searchTimerId !== null) {
+      window.clearTimeout(searchTimerId);
+    }
+    searchTimerId = window.setTimeout(() => {
+      searchTimerId = null;
+      renderCards();
+    }, 90);
   });
 
   searchClear.addEventListener('click', () => {
+    if (searchTimerId !== null) {
+      window.clearTimeout(searchTimerId);
+      searchTimerId = null;
+    }
     searchInput.value = '';
     searchTerm = '';
     searchClear.hidden = true;
@@ -770,6 +792,21 @@ async function initTitlePage() {
           currentTitle.unlockCount = (currentTitle.unlockCount || 0) + 1;
           unlockCountEl.textContent = `${currentTitle.unlockCount} unlocks`;
           saveProgress();
+          try {
+            const rawCache = localStorage.getItem(CATALOG_CACHE_KEY);
+            if (rawCache) {
+              const parsedCache = JSON.parse(rawCache);
+              if (parsedCache && Array.isArray(parsedCache.items)) {
+                const idx = parsedCache.items.findIndex((item) => item && item.id === titleId);
+                if (idx >= 0) {
+                  parsedCache.items[idx].unlockCount = currentTitle.unlockCount;
+                  localStorage.setItem(CATALOG_CACHE_KEY, JSON.stringify(parsedCache));
+                }
+              }
+            }
+          } catch {
+            // Ignore cache update errors
+          }
         } catch (err) {
           handleFirestoreError(err, OperationType.UPDATE, `titles/${titleId}`);
         }
@@ -938,7 +975,31 @@ async function initTitlePage() {
     stopRedirectTimer();
   });
 
+  function applyTitleMetadata(item, previousPosterUrl = '') {
+    document.title = `${item.title} — KinoVault`;
+    const nextPoster = extractPosterUrl(item.posterUrl);
+    if (!previousPosterUrl || nextPoster !== extractPosterUrl(previousPosterUrl)) {
+      posterImg.decoding = 'async';
+      attachPosterImage(
+        posterImg,
+        posterFallback,
+        posterFallbackTitle,
+        item.posterUrl,
+        item.title
+      );
+    }
+    typeEl.textContent = item.type || 'Drama';
+    unlockCountEl.textContent = `${item.unlockCount || 0} unlocks`;
+    titleEl.textContent = item.title || 'Untitled';
+    descEl.textContent = item.description || 'No synopsis provided.';
+
+    loadingEl.hidden = true;
+    errorEl.hidden = true;
+    layoutEl.hidden = false;
+  }
+
   // Load title metadata (WITHOUT fetching links collection yet)
+  let hydratedFromCache = false;
   try {
     if (isDemoMode) {
       const match = getDemoRecords().find((r) => r.id === titleId && r.published === true);
@@ -948,44 +1009,66 @@ async function initTitlePage() {
         return;
       }
       currentTitle = { ...match };
-    } else {
-      let snap;
-      try {
-        snap = await withTransientRetry(() => getDoc(doc(db, 'titles', titleId)));
-      } catch (err) {
-        handleFirestoreError(err, OperationType.GET, `titles/${titleId}`);
+      applyTitleMetadata(currentTitle);
+      loadSavedProgress();
+      if (state.phase === 'active' && state.awayStartedAt > 0 && !document.hidden) {
+        handleUserReturn();
+      } else {
+        renderPhase();
       }
-      if (!snap || !snap.exists() || snap.data().published !== true) {
-        loadingEl.hidden = true;
-        errorEl.hidden = false;
+      return;
+    }
+
+    try {
+      const cachedMatch = findCachedTitleById(localStorage.getItem(CATALOG_CACHE_KEY), titleId);
+      if (cachedMatch) {
+        currentTitle = cachedMatch;
+        hydratedFromCache = true;
+        applyTitleMetadata(currentTitle);
+        loadSavedProgress();
+        if (state.phase === 'active' && state.awayStartedAt > 0 && !document.hidden) {
+          handleUserReturn();
+        } else {
+          renderPhase();
+        }
+      }
+    } catch {
+      // Ignore storage read issues
+    }
+
+    let snap;
+    try {
+      snap = await withTransientRetry(() => getDoc(doc(db, 'titles', titleId)));
+    } catch (err) {
+      if (hydratedFromCache) {
         return;
       }
-      currentTitle = { id: snap.id, ...snap.data() };
+      handleFirestoreError(err, OperationType.GET, `titles/${titleId}`);
     }
 
-    document.title = `${currentTitle.title} — KinoVault`;
-    attachPosterImage(
-      posterImg,
-      posterFallback,
-      posterFallbackTitle,
-      currentTitle.posterUrl,
-      currentTitle.title
-    );
-    typeEl.textContent = currentTitle.type || 'Drama';
-    unlockCountEl.textContent = `${currentTitle.unlockCount || 0} unlocks`;
-    titleEl.textContent = currentTitle.title || 'Untitled';
-    descEl.textContent = currentTitle.description || 'No synopsis provided.';
+    if (!snap || !snap.exists() || snap.data().published !== true) {
+      layoutEl.hidden = true;
+      loadingEl.hidden = true;
+      errorEl.hidden = false;
+      return;
+    }
 
-    loadingEl.hidden = true;
-    layoutEl.hidden = false;
+    const previousPosterUrl = currentTitle?.posterUrl || '';
+    currentTitle = { id: snap.id, ...snap.data() };
+    applyTitleMetadata(currentTitle, hydratedFromCache ? previousPosterUrl : '');
 
-    loadSavedProgress();
-    if (state.phase === 'active' && state.awayStartedAt > 0 && !document.hidden) {
-      handleUserReturn();
-    } else {
-      renderPhase();
+    if (!hydratedFromCache) {
+      loadSavedProgress();
+      if (state.phase === 'active' && state.awayStartedAt > 0 && !document.hidden) {
+        handleUserReturn();
+      } else {
+        renderPhase();
+      }
     }
   } catch {
+    if (hydratedFromCache) {
+      return;
+    }
     loadingEl.hidden = true;
     errorEl.hidden = false;
     errorHeading.textContent = 'Could not load title';
@@ -1012,9 +1095,6 @@ if (typeof document !== 'undefined') {
     };
   }
   const page = document.body?.dataset?.page;
-  if (!isDemoMode && (page === 'home' || page === 'title')) {
-    testConnection();
-  }
   if (page === 'home') {
     initHomePage();
   } else if (page === 'title') {
