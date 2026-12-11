@@ -437,7 +437,7 @@ function renderAdSlot(container, stepNumber, totalSteps) {
   const slot = AD_SLOTS[slotIndex];
   const rawCode = slot && typeof slot.code === 'string' ? slot.code.trim() : '';
 
-  if (!rawCode) {
+  const appendStatusCopy = () => {
     const label = document.createElement('div');
     label.className = 'ad-slot-placeholder-title';
     label.textContent = `Sponsored Verification (${stepNumber}/${totalSteps})`;
@@ -447,10 +447,13 @@ function renderAdSlot(container, stepNumber, totalSteps) {
     sub.textContent = 'Please keep this page open until the countdown completes.';
 
     container.append(label, sub);
+  };
+
+  if (!rawCode) {
+    appendStatusCopy();
     return;
   }
 
-  container.classList.add('has-ad');
   const temp = document.createElement('template');
   temp.innerHTML = rawCode;
   const fragment = temp.content.cloneNode(true);
@@ -465,7 +468,16 @@ function renderAdSlot(container, stepNumber, totalSteps) {
     oldScript.replaceWith(newScript);
   }
 
+  const hasVisibleMarkup = Array.from(fragment.children).some((el) => el.tagName !== 'SCRIPT');
+  if (hasVisibleMarkup) {
+    container.classList.add('has-ad');
+  }
+
   container.appendChild(fragment);
+
+  if (!hasVisibleMarkup) {
+    appendStatusCopy();
+  }
 }
 
 async function initTitlePage() {

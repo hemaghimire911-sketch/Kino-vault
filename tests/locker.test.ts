@@ -21,6 +21,7 @@ test('config defaults match specification', () => {
   assert.equal(STEP_DURATION_SECONDS, 15);
   assert.equal(REDIRECT_DELAY_SECONDS, 3);
   assert.equal(AD_SLOTS.length, 3);
+  assert.ok(AD_SLOTS.every((s: { code: string }) => s.code.includes('12547154')));
   assert.ok(ADMIN_EMAIL.includes('@'));
 });
 

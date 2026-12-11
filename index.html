@@ -24,9 +24,11 @@
     <link rel="stylesheet" href="./style.css" />
     <script id="aclib" type="text/javascript" src="//acscdn.com/script/aclib.js"></script>
     <script type="text/javascript">
-      aclib.runAutoTag({
-        zoneId: 'u32akq09xw',
-      });
+      if (window.aclib && typeof window.aclib.runAutoTag === 'function') {
+        window.aclib.runAutoTag({
+          zoneId: 'u32akq09xw',
+        });
+      }
     </script>
   </head>
   <body data-page="home">
@@ -165,5 +167,13 @@
     </footer>
 
     <script type="module" src="./app.js"></script>
+    <script type="text/javascript">
+      if (window.aclib && typeof window.aclib.runInPagePush === 'function') {
+        window.aclib.runInPagePush({
+          zoneId: '12547218',
+          maxAds: 2,
+        });
+      }
+    </script>
   </body>
 </html>

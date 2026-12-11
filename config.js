@@ -27,22 +27,30 @@ export const STEP_DURATION_SECONDS = 15;
 export const REDIRECT_DELAY_SECONDS = 3;
 
 // Real ad network slots: paste your <script>...</script> or <iframe>...</iframe>
-// code inside each `code` string. Leave empty until your ad network is ready.
+// code inside each `code` string.
+const LOCKER_INTERSTITIAL_TAG = `<script type="text/javascript">
+if (window.aclib && typeof window.aclib.runInterstitial === 'function') {
+  window.aclib.runInterstitial({
+    zoneId: '12547154',
+  });
+}
+</script>`;
+
 export const AD_SLOTS = [
   {
     step: 1,
     label: 'Sponsor Slot 1',
-    code: '',
+    code: LOCKER_INTERSTITIAL_TAG,
   },
   {
     step: 2,
     label: 'Sponsor Slot 2',
-    code: '',
+    code: LOCKER_INTERSTITIAL_TAG,
   },
   {
     step: 3,
     label: 'Sponsor Slot 3',
-    code: '',
+    code: LOCKER_INTERSTITIAL_TAG,
   },
 ];
 
