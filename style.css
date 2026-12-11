@@ -892,13 +892,28 @@ button {
 .ad-slot-box.has-ad {
   border-style: solid;
   border-color: var(--border-subtle);
-  padding: 8px;
+  padding: 10px 8px;
+  min-height: 270px;
 }
 
-.ad-slot-box > div {
+.ad-slot-box > div,
+.banner-ad-frame {
+  width: 300px;
   max-width: 100%;
+  min-height: 250px;
   display: flex;
+  align-items: center;
   justify-content: center;
+}
+
+.banner-ad-iframe {
+  width: 300px;
+  max-width: 100%;
+  height: 250px;
+  border: 0;
+  display: block;
+  margin: 0 auto;
+  overflow: hidden;
 }
 
 .ad-slot-placeholder-title {

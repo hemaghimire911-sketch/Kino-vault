@@ -431,6 +431,11 @@ async function initHomePage() {
 // ============================================================================
 
 function renderAdSlot(container, stepNumber, totalSteps) {
+  if (container.querySelector('#static-locker-banner')) {
+    container.classList.add('has-ad');
+    return;
+  }
+
   container.replaceChildren();
   container.classList.remove('has-ad');
 
@@ -558,6 +563,7 @@ async function initTitlePage() {
 
   let redirectTimerId = null;
   let redirectCancelled = false;
+  let renderedStep = null;
 
   function loadSavedProgress() {
     try {
@@ -826,7 +832,10 @@ async function initTitlePage() {
       lockerHeading.textContent = `Verification Step ${state.currentStep} of ${totalSteps}`;
       lockerSubtext.textContent = `Tap below, stay on the opened page for at least ${effectiveStepDuration} seconds, then return.`;
       stepIndicator.textContent = `Step ${state.currentStep} of ${totalSteps}`;
-      renderAdSlot(adSlotBox, state.currentStep, totalSteps);
+      if (renderedStep !== state.currentStep) {
+        renderedStep = state.currentStep;
+        renderAdSlot(adSlotBox, state.currentStep, totalSteps);
+      }
       renderStepStatusUi();
       return;
     }

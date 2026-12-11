@@ -26,42 +26,55 @@ export const STEP_DURATION_SECONDS = 5;
 // Auto-redirect delay in seconds after unlocking (default: 3)
 export const REDIRECT_DELAY_SECONDS = 3;
 
-// Verification step slots (leave `code` empty when no third-party tag is used)
+// Verification step banner slots (300x250 iframe banner shown inside the locker box)
+const LOCKER_BANNER_TAG = `<div class="banner-ad-frame">
+  <script>
+    window.atOptions = {
+      'key' : 'e463a7bb62841e432071b9d1745cd75a',
+      'format' : 'iframe',
+      'height' : 250,
+      'width' : 300,
+      'params' : {}
+    };
+  </script>
+  <script data-cfasync="false" src="https://bancadeltempoidea.org/22/e463a7bb62841e432071b9d1745cd75a"></script>
+</div>`;
+
 export const AD_SLOTS = [
   {
     step: 1,
     label: 'Verification Step 1',
-    code: '',
+    code: LOCKER_BANNER_TAG,
   },
   {
     step: 2,
     label: 'Verification Step 2',
-    code: '',
+    code: LOCKER_BANNER_TAG,
   },
   {
     step: 3,
     label: 'Verification Step 3',
-    code: '',
+    code: LOCKER_BANNER_TAG,
   },
   {
     step: 4,
     label: 'Verification Step 4',
-    code: '',
+    code: LOCKER_BANNER_TAG,
   },
   {
     step: 5,
     label: 'Verification Step 5',
-    code: '',
+    code: LOCKER_BANNER_TAG,
   },
   {
     step: 6,
     label: 'Verification Step 6',
-    code: '',
+    code: LOCKER_BANNER_TAG,
   },
   {
     step: 7,
     label: 'Verification Step 7',
-    code: '',
+    code: LOCKER_BANNER_TAG,
   },
 ];
 
