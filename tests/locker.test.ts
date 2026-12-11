@@ -11,6 +11,7 @@ import {
   isImgBbViewerUrl,
   isSafeVideoUrl,
   computeRingDashOffset,
+  evaluateAwayDuration,
   makeTitleId,
   serializeCatalogForCache,
   parseCachedCatalog,
@@ -86,6 +87,29 @@ test('computeRingDashOffset computes accurate SVG stroke offsets', () => {
   assert.ok(Math.abs(computeRingDashOffset(3, 3, 36) - 0) < 0.001);
   assert.ok(Math.abs(computeRingDashOffset(1, 3, 36) - full * (2 / 3)) < 0.001);
   assert.ok(Math.abs(computeRingDashOffset(5, 3, 36) - 0) < 0.001);
+});
+
+test('evaluateAwayDuration requires staying away at least 5 seconds to pass', () => {
+  assert.deepEqual(evaluateAwayDuration(0, 10000, 5), {
+    passed: false,
+    elapsedSeconds: 0,
+    remainingSeconds: 5,
+  });
+  assert.deepEqual(evaluateAwayDuration(1000, 5999, 5), {
+    passed: false,
+    elapsedSeconds: 4,
+    remainingSeconds: 1,
+  });
+  assert.deepEqual(evaluateAwayDuration(1000, 6000, 5), {
+    passed: true,
+    elapsedSeconds: 5,
+    remainingSeconds: 0,
+  });
+  assert.deepEqual(evaluateAwayDuration(1000, 9200, 5), {
+    passed: true,
+    elapsedSeconds: 8,
+    remainingSeconds: 0,
+  });
 });
 
 test('makeTitleId produces Firestore-rule compliant document IDs', () => {

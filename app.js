@@ -23,6 +23,7 @@ import {
   extractPosterUrl,
   isSafeVideoUrl,
   computeRingDashOffset,
+  evaluateAwayDuration,
   CATALOG_CACHE_KEY,
   serializeCatalogForCache,
   parseCachedCatalog,
@@ -440,11 +441,11 @@ function renderAdSlot(container, stepNumber, totalSteps) {
   const appendStatusCopy = () => {
     const label = document.createElement('div');
     label.className = 'ad-slot-placeholder-title';
-    label.textContent = `Verification Step (${stepNumber}/${totalSteps})`;
+    label.textContent = `Step ${stepNumber} of ${totalSteps}`;
 
     const sub = document.createElement('div');
     sub.className = 'ad-slot-placeholder-sub';
-    sub.textContent = 'Please keep this page open until the countdown completes.';
+    sub.textContent = `Tap below to open the sponsor page and stay out for at least ${getStepDuration()} seconds before returning.`;
 
     container.append(label, sub);
   };
@@ -548,13 +549,13 @@ async function initTitlePage() {
     phase: 'idle', // 'idle' | 'active' | 'unlocked'
     currentStep: 1,
     completedSteps: 0,
-    remainingMs: effectiveStepDuration * 1000,
+    awayStartedAt: 0,
+    feedbackMessage: '',
+    feedbackTone: 'info', // 'info' | 'error' | 'success'
     counted: false,
     dailymotionUrl: '',
   };
 
-  let stepTimerId = null;
-  let lastTickTime = Date.now();
   let redirectTimerId = null;
   let redirectCancelled = false;
 
@@ -569,13 +570,15 @@ async function initTitlePage() {
       const phase = parsed.phase === 'active' || parsed.phase === 'unlocked' ? parsed.phase : 'idle';
       const completed = Math.max(0, Math.min(Number(parsed.completedSteps) || 0, totalSteps));
       const step = Math.max(1, Math.min(Number(parsed.currentStep) || 1, totalSteps));
-      const remMs = Math.max(0, Math.min(Number(parsed.remainingMs) ?? effectiveStepDuration * 1000, effectiveStepDuration * 1000));
+      const awayStartedAt = Number.isFinite(parsed.awayStartedAt) && parsed.awayStartedAt > 0 ? parsed.awayStartedAt : 0;
 
       state = {
         phase,
         currentStep: step,
         completedSteps: completed,
-        remainingMs: remMs,
+        awayStartedAt,
+        feedbackMessage: '',
+        feedbackTone: 'info',
         counted: Boolean(parsed.counted),
         dailymotionUrl: typeof parsed.dailymotionUrl === 'string' ? parsed.dailymotionUrl : '',
       };
@@ -593,7 +596,7 @@ async function initTitlePage() {
           phase: state.phase,
           currentStep: state.currentStep,
           completedSteps: state.completedSteps,
-          remainingMs: state.remainingMs,
+          awayStartedAt: state.awayStartedAt,
           counted: state.counted,
           dailymotionUrl: state.dailymotionUrl,
         })
@@ -610,13 +613,6 @@ async function initTitlePage() {
     ringWrap.classList.toggle('is-unlocked', state.phase === 'unlocked');
   }
 
-  function stopStepTimer() {
-    if (stepTimerId !== null) {
-      window.clearInterval(stepTimerId);
-      stepTimerId = null;
-    }
-  }
-
   function stopRedirectTimer() {
     if (redirectTimerId !== null) {
       window.clearInterval(redirectTimerId);
@@ -624,54 +620,31 @@ async function initTitlePage() {
     }
   }
 
-  function renderCountdownUi() {
-    const secs = Math.ceil(Math.max(0, state.remainingMs) / 1000);
-    const isHidden = document.hidden;
-    visibilityBanner.hidden = !isHidden || secs <= 0;
+  function renderStepStatusUi() {
+    countdownReadout.textContent = `${effectiveStepDuration}s away`;
+    countdownReadout.classList.remove('is-ready');
 
-    if (secs <= 0) {
-      countdownReadout.textContent = 'Ready';
-      countdownReadout.classList.add('is-ready');
-      nextStepBtn.disabled = false;
-      nextStepBtn.textContent =
-        state.currentStep >= totalSteps
-          ? 'Finish & Unlock'
-          : `Next (${state.currentStep}/${totalSteps})`;
+    if (state.feedbackMessage) {
+      visibilityBanner.hidden = false;
+      visibilityBanner.textContent = state.feedbackMessage;
+      visibilityBanner.className = `visibility-banner${
+        state.feedbackTone === 'error'
+          ? ' is-error'
+          : state.feedbackTone === 'success'
+            ? ' is-success'
+            : ''
+      }`;
     } else {
-      countdownReadout.textContent = `${secs}s`;
-      countdownReadout.classList.remove('is-ready');
-      nextStepBtn.disabled = true;
-      nextStepBtn.textContent = isHidden ? `Paused (${secs}s)` : `Wait ${secs}s...`;
-    }
-  }
-
-  function startStepTimer() {
-    stopStepTimer();
-    lastTickTime = Date.now();
-    renderCountdownUi();
-
-    if (state.remainingMs <= 0) {
-      return;
+      visibilityBanner.hidden = true;
+      visibilityBanner.textContent = '';
+      visibilityBanner.className = 'visibility-banner';
     }
 
-    stepTimerId = window.setInterval(() => {
-      const now = Date.now();
-      if (document.hidden) {
-        lastTickTime = now;
-        renderCountdownUi();
-        return;
-      }
-
-      const delta = Math.max(0, now - lastTickTime);
-      lastTickTime = now;
-      state.remainingMs = Math.max(0, state.remainingMs - delta);
-      saveProgress();
-      renderCountdownUi();
-
-      if (state.remainingMs <= 0) {
-        stopStepTimer();
-      }
-    }, 250);
+    nextStepBtn.disabled = false;
+    nextStepBtn.textContent =
+      state.currentStep >= totalSteps
+        ? `Open Page & Stay ${effectiveStepDuration}s to Unlock`
+        : `Open Page & Stay ${effectiveStepDuration}s`;
   }
 
   function startAutoRedirect(targetUrl) {
@@ -705,10 +678,10 @@ async function initTitlePage() {
   }
 
   async function finalizeUnlock() {
-    stopStepTimer();
     state.phase = 'unlocked';
     state.completedSteps = totalSteps;
-    state.remainingMs = 0;
+    state.awayStartedAt = 0;
+    state.feedbackMessage = '';
     saveProgress();
 
     updateRingUi();
@@ -793,6 +766,43 @@ async function initTitlePage() {
     }
   }
 
+  function markUserLeft() {
+    if (state.phase !== 'active') return;
+    if (state.awayStartedAt <= 0) {
+      state.awayStartedAt = Date.now();
+      saveProgress();
+    }
+  }
+
+  function handleUserReturn() {
+    if (state.phase !== 'active' || state.awayStartedAt <= 0 || document.hidden) return;
+
+    const result = evaluateAwayDuration(state.awayStartedAt, Date.now(), effectiveStepDuration);
+    state.awayStartedAt = 0;
+
+    if (!result.passed) {
+      state.feedbackTone = 'error';
+      state.feedbackMessage = `You returned after ${result.elapsedSeconds}s. Stay out on the opened page for at least ${effectiveStepDuration} seconds to move to the next step.`;
+      saveProgress();
+      renderPhase();
+      return;
+    }
+
+    const finishedStep = state.currentStep;
+    state.completedSteps = Math.min(totalSteps, finishedStep);
+
+    if (state.completedSteps >= totalSteps) {
+      finalizeUnlock();
+      return;
+    }
+
+    state.currentStep += 1;
+    state.feedbackTone = 'success';
+    state.feedbackMessage = `Step ${finishedStep} verified! Complete Step ${state.currentStep} of ${totalSteps} to continue.`;
+    saveProgress();
+    renderPhase();
+  }
+
   function renderPhase() {
     updateRingUi();
 
@@ -801,7 +811,7 @@ async function initTitlePage() {
       stepPanel.hidden = true;
       unlockedPanel.hidden = true;
       lockerHeading.textContent = 'Content Locked';
-      lockerSubtext.textContent = `Complete ${totalSteps} quick ${totalSteps === 1 ? 'step' : 'steps'} to reveal the watch link.`;
+      lockerSubtext.textContent = `Complete ${totalSteps} quick ${totalSteps === 1 ? 'step' : 'steps'} (stay ${effectiveStepDuration}s on each opened page) to reveal the watch link.`;
       startLabel.textContent =
         state.completedSteps > 0
           ? `Resume Unlock (${state.completedSteps}/${totalSteps})`
@@ -814,10 +824,10 @@ async function initTitlePage() {
       stepPanel.hidden = false;
       unlockedPanel.hidden = true;
       lockerHeading.textContent = `Verification Step ${state.currentStep} of ${totalSteps}`;
-      lockerSubtext.textContent = `Keep this tab open for ${effectiveStepDuration} ${effectiveStepDuration === 1 ? 'second' : 'seconds'} per step.`;
+      lockerSubtext.textContent = `Tap below, stay on the opened page for at least ${effectiveStepDuration} seconds, then return.`;
       stepIndicator.textContent = `Step ${state.currentStep} of ${totalSteps}`;
       renderAdSlot(adSlotBox, state.currentStep, totalSteps);
-      startStepTimer();
+      renderStepStatusUi();
       return;
     }
 
@@ -827,34 +837,44 @@ async function initTitlePage() {
   }
 
   document.addEventListener('visibilitychange', () => {
-    if (state.phase !== 'active') return;
-    lastTickTime = Date.now();
-    renderCountdownUi();
+    if (document.hidden) {
+      markUserLeft();
+    } else {
+      handleUserReturn();
+    }
+  });
+
+  window.addEventListener('blur', () => {
+    markUserLeft();
+  });
+
+  window.addEventListener('pagehide', () => {
+    markUserLeft();
+  });
+
+  window.addEventListener('focus', () => {
+    handleUserReturn();
+  });
+
+  window.addEventListener('pageshow', () => {
+    handleUserReturn();
   });
 
   startBtn.addEventListener('click', () => {
     state.phase = 'active';
     state.currentStep = Math.min(totalSteps, state.completedSteps + 1);
-    if (state.remainingMs <= 0 || state.remainingMs > effectiveStepDuration * 1000) {
-      state.remainingMs = effectiveStepDuration * 1000;
-    }
+    state.awayStartedAt = 0;
+    state.feedbackMessage = '';
+    state.feedbackTone = 'info';
     saveProgress();
     renderPhase();
   });
 
   nextStepBtn.addEventListener('click', () => {
-    if (state.remainingMs > 0) return;
-
-    state.completedSteps = Math.min(totalSteps, state.currentStep);
-    if (state.completedSteps >= totalSteps) {
-      finalizeUnlock();
-      return;
-    }
-
-    state.currentStep += 1;
-    state.remainingMs = effectiveStepDuration * 1000;
-    saveProgress();
-    renderPhase();
+    if (state.phase !== 'active') return;
+    state.feedbackTone = 'info';
+    state.feedbackMessage = `Stay on the opened page for at least ${effectiveStepDuration} seconds, then come back here to advance.`;
+    renderStepStatusUi();
   });
 
   cancelRedirectBtn.addEventListener('click', () => {
@@ -916,7 +936,11 @@ async function initTitlePage() {
     layoutEl.hidden = false;
 
     loadSavedProgress();
-    renderPhase();
+    if (state.phase === 'active' && state.awayStartedAt > 0 && !document.hidden) {
+      handleUserReturn();
+    } else {
+      renderPhase();
+    }
   } catch {
     loadingEl.hidden = true;
     errorEl.hidden = false;

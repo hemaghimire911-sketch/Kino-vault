@@ -133,6 +133,20 @@ export function computeRingDashOffset(completedSteps, totalSteps, radius = 36) {
   return circumference * (1 - clamped / safeTotal);
 }
 
+export function evaluateAwayDuration(awayStartedAtMs, returnedAtMs, requiredSeconds = STEP_DURATION_SECONDS) {
+  const reqSec = Math.max(1, Number(requiredSeconds) || 5);
+  if (!Number.isFinite(awayStartedAtMs) || awayStartedAtMs <= 0) {
+    return { passed: false, elapsedSeconds: 0, remainingSeconds: reqSec };
+  }
+  const elapsedMs = Math.max(0, Number(returnedAtMs) - Number(awayStartedAtMs));
+  const requiredMs = reqSec * 1000;
+  return {
+    passed: elapsedMs >= requiredMs,
+    elapsedSeconds: Math.floor(elapsedMs / 1000),
+    remainingSeconds: Math.max(0, Math.ceil((requiredMs - elapsedMs) / 1000)),
+  };
+}
+
 export function makeTitleId(titleText) {
   const base =
     String(titleText || 'title')
