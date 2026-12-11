@@ -440,11 +440,11 @@ function renderAdSlot(container, stepNumber, totalSteps) {
   if (!rawCode) {
     const label = document.createElement('div');
     label.className = 'ad-slot-placeholder-title';
-    label.textContent = `${slot?.label || `Sponsor Slot ${stepNumber}`} (${stepNumber}/${totalSteps})`;
+    label.textContent = `Sponsored Verification (${stepNumber}/${totalSteps})`;
 
     const sub = document.createElement('div');
     sub.className = 'ad-slot-placeholder-sub';
-    sub.textContent = 'Ad container ready. Paste your ad network script or iframe in config.js.';
+    sub.textContent = 'Please keep this page open until the countdown completes.';
 
     container.append(label, sub);
     return;
