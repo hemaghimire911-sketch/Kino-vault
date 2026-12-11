@@ -17,11 +17,11 @@ import {
 } from '../config.js';
 
 test('config defaults match specification', () => {
-  assert.equal(REQUIRED_ADS, 5);
-  assert.equal(STEP_DURATION_SECONDS, 15);
+  assert.equal(REQUIRED_ADS, 7);
+  assert.equal(STEP_DURATION_SECONDS, 5);
   assert.equal(REDIRECT_DELAY_SECONDS, 3);
-  assert.equal(AD_SLOTS.length, 5);
-  assert.ok(AD_SLOTS.every((s: { code: string }) => s.code.includes('12547266') && s.code.includes('12547154')));
+  assert.equal(AD_SLOTS.length, 7);
+  assert.ok(AD_SLOTS.every((s: { code: string }) => s.code === ''));
   assert.ok(ADMIN_EMAIL.includes('@'));
 });
 

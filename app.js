@@ -30,12 +30,12 @@ import {
 
 export function getRequiredSteps() {
   const n = Number(REQUIRED_ADS);
-  return Number.isFinite(n) && n >= 1 ? Math.floor(n) : 3;
+  return Number.isFinite(n) && n >= 1 ? Math.floor(n) : 7;
 }
 
 export function getStepDuration() {
   const n = Number(STEP_DURATION_SECONDS);
-  return Number.isFinite(n) && n >= 1 ? Math.floor(n) : 15;
+  return Number.isFinite(n) && n >= 1 ? Math.floor(n) : 5;
 }
 
 export function getRedirectDelay() {
@@ -440,7 +440,7 @@ function renderAdSlot(container, stepNumber, totalSteps) {
   const appendStatusCopy = () => {
     const label = document.createElement('div');
     label.className = 'ad-slot-placeholder-title';
-    label.textContent = `Sponsored Verification (${stepNumber}/${totalSteps})`;
+    label.textContent = `Verification Step (${stepNumber}/${totalSteps})`;
 
     const sub = document.createElement('div');
     sub.className = 'ad-slot-placeholder-sub';
@@ -469,13 +469,6 @@ function renderAdSlot(container, stepNumber, totalSteps) {
   }
 
   const hasVisibleMarkup = Array.from(fragment.children).some((el) => el.tagName !== 'SCRIPT');
-  const usesAclib = /\baclib\b/.test(rawCode);
-
-  if (usesAclib && !window.aclib) {
-    appendStatusCopy();
-    return;
-  }
-
   if (hasVisibleMarkup) {
     container.classList.add('has-ad');
   }

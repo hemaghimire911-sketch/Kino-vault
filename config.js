@@ -17,57 +17,51 @@ export const FIREBASE_CONFIG = {
 // Only this verified Firebase Auth email is allowed to access Admin controls
 export const ADMIN_EMAIL = 'hemaghimire911@gmail.com';
 
-// Configurable number of sequential ad steps required to unlock (default: 5)
-export const REQUIRED_ADS = 5;
+// Configurable number of sequential verification steps required to unlock (default: 7)
+export const REQUIRED_ADS = 7;
 
-// Countdown duration in seconds per ad step (default: 15)
-export const STEP_DURATION_SECONDS = 15;
+// Countdown duration in seconds per verification step (default: 5)
+export const STEP_DURATION_SECONDS = 5;
 
 // Auto-redirect delay in seconds after unlocking (default: 3)
 export const REDIRECT_DELAY_SECONDS = 3;
 
-// Real ad network slots: paste your <script>...</script> or <iframe>...</iframe>
-// code inside each `code` string.
-const LOCKER_SLOT_TAG = `<div>
-  <script type="text/javascript">
-    if (window.aclib && typeof window.aclib.runBanner === 'function') {
-      window.aclib.runBanner({
-        zoneId: '12547266',
-      });
-    }
-    if (window.aclib && typeof window.aclib.runInterstitial === 'function') {
-      window.aclib.runInterstitial({
-        zoneId: '12547154',
-      });
-    }
-  </script>
-</div>`;
-
+// Verification step slots (leave `code` empty when no third-party tag is used)
 export const AD_SLOTS = [
   {
     step: 1,
-    label: 'Sponsor Slot 1',
-    code: LOCKER_SLOT_TAG,
+    label: 'Verification Step 1',
+    code: '',
   },
   {
     step: 2,
-    label: 'Sponsor Slot 2',
-    code: LOCKER_SLOT_TAG,
+    label: 'Verification Step 2',
+    code: '',
   },
   {
     step: 3,
-    label: 'Sponsor Slot 3',
-    code: LOCKER_SLOT_TAG,
+    label: 'Verification Step 3',
+    code: '',
   },
   {
     step: 4,
-    label: 'Sponsor Slot 4',
-    code: LOCKER_SLOT_TAG,
+    label: 'Verification Step 4',
+    code: '',
   },
   {
     step: 5,
-    label: 'Sponsor Slot 5',
-    code: LOCKER_SLOT_TAG,
+    label: 'Verification Step 5',
+    code: '',
+  },
+  {
+    step: 6,
+    label: 'Verification Step 6',
+    code: '',
+  },
+  {
+    step: 7,
+    label: 'Verification Step 7',
+    code: '',
   },
 ];
 
